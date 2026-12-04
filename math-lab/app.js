@@ -19,7 +19,13 @@ function showTab(name){for(const e of document.querySelectorAll('.tab'))e.hidden
 function rendered(el,s){if(window.MathJax?.typesetClear)MathJax.typesetClear([el]);el.innerHTML=render(s);typeset(el);}
 async function connect(){
   if(busy)throw Error('请先等待当前测试完成。');
-  setup({apiBase:$('api_base').value,token:$('access_token').value.trim()});session=await api('/api/session');sessionStorage.setItem(STORAGE,JSON.stringify(cfg));
+  invalidate();
+  setup({apiBase:$('api_base').value,token:$('access_token').value.trim()});
+  session=null;items=[];models=[];records=[];savedRevisions=[];selected=null;sessionStorage.removeItem(STORAGE);
+  for(const id of ['item_list','record_list','revision_list','answers','statement_preview','payload_preview','account_list','pending_costs','model'])$(id).replaceChildren();
+  $('statement').value='';delete $('statement').dataset.revision;$('detail').textContent='正在连接并加载题库…';$('teacher_tab').hidden=true;$('account').textContent='正在连接';showTab('bank');
+  session=await api('/api/session');sessionStorage.setItem(STORAGE,JSON.stringify(cfg));
+  $('account_list').replaceChildren();$('pending_costs').replaceChildren();$('invitation').hidden=true;$('invite_link').value='';invitation=null;
   const admin=session.account.role==='admin';$('teacher_tab').hidden=!admin;
   $('account').textContent=`${session.account.label}${admin?' · 教师':' · 剩余额度 '+usd(Math.max(0,session.account.budget_usd-session.account.charged_usd-session.account.reserved_usd))}`;
   $('connection_fields').hidden=true;status(session.key_configured?'已连接。题目和记录按访问权限加载。':'已连接。教师尚未配置模型 Key，浏览和修订可用。');
@@ -72,11 +78,11 @@ async function loadAccounts(){if(session?.account.role!=='admin')return;const [s
   $('pending_costs').innerHTML=pending.map(x=>`<div class="record"><strong>${ESC(x.actor_label)} · ${ESC(x.item_id)} · ${ESC(x.id)}</strong><p>状态 ${ESC(x.status)} · 预留 ${usd(x.reserved_usd)} · ${ESC(x.created_at)}</p><label>账单核实的费用（美元）<input type="number" min="0" max="100" step="0.000001" class="reconcile-cost"></label><label>核对依据<textarea class="reconcile-note" rows="2"></textarea></label><button data-reconcile="${ESC(x.id)}" data-owner="${ESC(x.actor)}">确认核对并记录</button></div>`).join('')||'<p class="muted">没有待核费用。</p>';
   for(const b of $('pending_costs').querySelectorAll('button'))b.onclick=async()=>{try{const box=b.parentElement,raw=box.querySelector('input').value;if(raw==='')throw Error('请填写核实后的费用');await api('/api/admin/reconcile',{id:b.dataset.reconcile,actor:b.dataset.owner,cost_usd:+raw,note:box.querySelector('textarea').value});await loadAccounts();}catch(e){status(e.message,true);}};
 }
-async function createStudent(){const r=await api('/api/admin/accounts',{label:$('student_label').value,budget_usd:+$('student_budget').value,max_calls:+$('student_calls').value});invitation={version:1,apiBase:cfg.apiBase,token:r.token,label:r.account.label};let page=$('student_url').value.trim()||location.href.split('#')[0];const u=new URL(page);if(u.protocol!=='https:'&&!['127.0.0.1','localhost'].includes(u.hostname))throw Error('学生网页应使用 HTTPS。');u.hash='invite='+enc(JSON.stringify(invitation));$('invite_link').value=u.href;$('invitation').hidden=false;await loadAccounts();}
+async function createStudent(){let page=$('student_url').value.trim()||location.href.split('#')[0];const u=new URL(page),localHost=h=>['127.0.0.1','localhost','[::1]'].includes(h);if(u.protocol!=='https:'&&!localHost(u.hostname))throw Error('学生网页应使用 HTTPS。');if(localHost(new URL(cfg.apiBase).hostname)&&!localHost(u.hostname))throw Error('当前连接的是本机服务，学生无法远程访问。请先部署云端并导入教师远程配置，再创建分发邀请。');const r=await api('/api/admin/accounts',{label:$('student_label').value,budget_usd:+$('student_budget').value,max_calls:+$('student_calls').value});invitation={version:1,apiBase:cfg.apiBase,token:r.token,label:r.account.label};u.hash='invite='+enc(JSON.stringify(invitation));$('invite_link').value=u.href;$('invitation').hidden=false;await loadAccounts();}
 function action(id,fn){$(id).onclick=()=>Promise.resolve().then(fn).catch(e=>status(e.message,true));}
 for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>showTab(b.dataset.tab);
 action('connect',connect);action('toggle_connection',()=>{$('connection_fields').hidden=!$('connection_fields').hidden;});
-action('disconnect',()=>{if(busy)throw Error('先等待测试完成');sessionStorage.removeItem(STORAGE);cfg={apiBase:'',token:''};session=null;items=[];records=[];savedRevisions=[];selected=null;$('access_token').value='';$('account').textContent='已退出';$('connection_fields').hidden=false;$('teacher_tab').hidden=true;$('detail').innerHTML='<p class="empty">连接后加载题库</p>';$('item_list').replaceChildren();$('record_list').replaceChildren();$('revision_list').replaceChildren();$('answers').replaceChildren();$('invitation').hidden=true;$('invite_link').value='';invitation=null;showTab('bank');status('连接已清除。');});
+action('disconnect',()=>{if(busy)throw Error('先等待测试完成');sessionStorage.removeItem(STORAGE);cfg={apiBase:'',token:''};session=null;items=[];models=[];records=[];savedRevisions=[];selected=null;invalidate();$('access_token').value='';$('account').textContent='已退出';$('connection_fields').hidden=false;$('teacher_tab').hidden=true;$('detail').innerHTML='<p class="empty">连接后加载题库</p>';for(const id of ['item_list','record_list','revision_list','answers','statement_preview','payload_preview','account_list','pending_costs','model'])$(id).replaceChildren();$('statement').value='';delete $('statement').dataset.revision;$('test_item').value='custom';$('invitation').hidden=true;$('invite_link').value='';invitation=null;showTab('bank');status('连接已清除。');});
 action('export_config',()=>{if(!session)throw Error('请先连接');if(session.account.role==='admin')throw Error('教师凭证不应作为学生配置分发，请在教师管理中创建学生邀请。');download({version:1,...cfg,label:session.account.label},'math-student-config.json');});
 $('import_config').onchange=async e=>{try{if(busy)throw Error('请等当前测试结束后切换连接');const f=e.target.files[0];if(!f)return;if(f.size>5000)throw Error('配置文件过大');setup(JSON.parse(await f.text()));invalidate();await connect();}catch(e){status(e.message,true);}finally{$('import_config').value='';}};
 for(const id of ['search','author','field'])$(id).addEventListener(id==='search'?'input':'change',listItems);
@@ -93,6 +99,7 @@ action('copy_invite',async()=>{await navigator.clipboard.writeText($('invite_lin
 for(const [id,data] of [['save_budget',()=>({budget_usd:+$('pool_budget').value})],['pause_pool',()=>({paused:true})],['resume_pool',()=>({paused:false})]])action(id,async()=>{await api('/api/admin/settings',data());await loadAccounts();});
 $('upload_catalogue').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;const r=await api('/api/admin/catalogue',JSON.parse(await file.text()));status('已发布 '+r.families+' 个题族。');await connect();}catch(e){status(e.message,true);}finally{$('upload_catalogue').value='';}};
 async function init(){
+  if(busy)throw Error('当前测试仍在运行，请完成后再打开另一条邀请。');
   let incoming=null;const h=new URLSearchParams(location.hash.slice(1));if(h.has('invite')){const raw=h.get('invite');history.replaceState(null,'',location.pathname+location.search);if(raw.length>6000)throw Error('邀请链接无效');incoming=JSON.parse(dec(raw));}
   const saved=sessionStorage.getItem(STORAGE);setup(incoming||(saved?JSON.parse(saved):{apiBase:window.LAB_CONFIG?.apiBase||location.origin,token:''}));
   $('student_url').value=location.origin.includes('127.0.0.1')?'https://laibuhui.top/math-lab/':location.href.split('#')[0];
@@ -102,3 +109,4 @@ async function init(){
   if(cfg.token)await connect();else status('请导入教师发来的配置，或打开专属邀请链接。');
 }
 init().catch(e=>status(e.message,true));
+window.addEventListener('hashchange',()=>{if(new URLSearchParams(location.hash.slice(1)).has('invite'))init().catch(e=>status(e.message,true));});
