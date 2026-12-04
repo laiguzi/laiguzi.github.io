@@ -11,8 +11,11 @@ function status(s,error=false){$('status').textContent=s;$('status').classList.t
 function safeBase(s){const u=new URL(s||location.origin);if(u.username||u.password||u.search||u.hash||u.pathname!=='/')throw Error('服务地址请只填写域名和端口，不含路径。');if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)))throw Error('远程服务需要 HTTPS。');return u.origin;}
 function setup(c){cfg={apiBase:safeBase(c.apiBase),token:String(c.token||'')};$('api_base').value=cfg.apiBase;$('access_token').value=cfg.token;}
 async function api(path,data){
-  const response=await fetch(cfg.apiBase+path,{method:data===undefined?'GET':'POST',headers:{authorization:'Bearer '+cfg.token,...(data===undefined?{}:{'content-type':'application/json'})},...(data===undefined?{}:{body:JSON.stringify(data)}),referrerPolicy:'no-referrer'});
-  let body;try{body=await response.json();}catch{throw Error('服务未返回 JSON，请检查服务地址。');}if(!response.ok)throw Error(body.error||'HTTP '+response.status);return body;
+  const connection=cfg;
+  const response=await fetch(connection.apiBase+path,{method:data===undefined?'GET':'POST',headers:{authorization:'Bearer '+connection.token,...(data===undefined?{}:{'content-type':'application/json'})},...(data===undefined?{}:{body:JSON.stringify(data)}),referrerPolicy:'no-referrer'});
+  let body;try{body=await response.json();}catch{throw Error('服务未返回 JSON，请检查服务地址。');}
+  if(connection!==cfg)throw Error('连接已切换，忽略旧连接的返回结果。');
+  if(!response.ok)throw Error(body.error||'HTTP '+response.status);return body;
 }
 function download(value,name,type='application/json'){const blob=new Blob([typeof value==='string'?value:JSON.stringify(value,null,2)],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function showTab(name){for(const e of document.querySelectorAll('.tab'))e.hidden=e.id!==name;for(const e of document.querySelectorAll('#tabs button'))e.classList.toggle('active',e.dataset.tab===name);if(name==='records')loadRecords().catch(e=>status(e.message,true));if(name==='teacher')loadAccounts().catch(e=>status(e.message,true));}
