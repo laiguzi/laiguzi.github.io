@@ -56,3 +56,8 @@ This is a dependency-free static site. Edit bilingual content in `index.html`, s
 ## 个人空间 /space/
 
 个人空间前端包含邮箱一次性链接登录、总览、学习目标和时长、收支、按月按币种预算及 CSV 导出。后端使用 Supabase Auth 与 PostgreSQL RLS，仅允许一名所有者。配置与真实权限验证步骤见 [backend/README.md](backend/README.md)。已连接 Supabase 并关闭公开注册，仅允许数据库中的唯一所有者账号访问。数据库权限已做实际事务测试；邮件投递与本人登录仍需实际确认。演示只使用虚构内存数据。不要把私人记录、密钥或 CV PDF 提交到公开仓库。
+
+
+## 题族协作 /math-lab/
+
+公开静态界面，题库与模型记录从独立受控 API 加载；不包含教师 API Key、学生凭证或题库数据。学生通过独立邀请配置连接。后端在 Math-Benchmark 项目维护，Worker 未配置时显示连接设置。config.js 只允许公开 API 地址，禁止写入密钥。保持 CNAME、DNS 和私人 space 后端不变。
