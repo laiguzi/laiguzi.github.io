@@ -60,4 +60,4 @@ This is a dependency-free static site. Edit bilingual content in `index.html`, s
 
 ## 题族协作 /math-lab/
 
-公开静态界面，题库与模型记录从独立受控 API 加载；不包含教师 API Key、学生凭证或题库数据。学生通过独立邀请配置连接。后端在 Math-Benchmark 项目维护，Worker 未配置时显示连接设置。config.js 只允许公开 API 地址，禁止写入密钥。保持 CNAME、DNS 和私人 space 后端不变。
+公开静态界面，题库与模型记录从独立受控 API 加载；不包含教师 API Key、学生凭证或题库数据。学生通过独立邀请配置连接。后端在 Math-Benchmark 项目维护，公开 API 入口为 `https://math-benchmark-students-api.pages.dev`，经 Cloudflare 内部服务连接调用 Worker；无需学生访问 workers.dev。线上鉴权、隔离、撤销与免费估算验收已通过。config.js 只允许公开 API 地址，禁止写入密钥。保持 CNAME、DNS 和私人 space 后端不变。
